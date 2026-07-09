@@ -50,7 +50,8 @@ python test_wg8.py
 - 全零密钥/IV 会导致全零状态（LFSR 的固有数学性质），属于弱密钥情况，实际使用应避免。
 - 密钥和 IV 必须恰好为 10 字节（80 比特）。
 
-## 参考文献
-
+## 参考
+- 算法原理讲解博客：[blog_algorithm.md](blog_algorithm.md)
+- 开发博客：[devlog.md](devlog.md)
 - Nawaz, Y. and Gong, G., "The WG Stream Cipher"
 - Fan, X. and Gong, G., "WG-8: A Lightweight Stream Cipher for Resource-Constrained Smart Devices"
