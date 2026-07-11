@@ -2,7 +2,7 @@
 
 import unittest
 from gf256 import gf256_add, gf256_mul, gf256_pow, gf256_trace
-from wg_permutation import WGP8_LUT, wgp8, wgt8, _compute_wgp8_lut
+from wg_permutation import WGP8_LUT, WGT8_LUT, wgp8, wgt8, _compute_wgp8_lut
 from lfsr import LFSR
 from wg8_cipher import WG8Cipher
 
@@ -93,6 +93,11 @@ class TestWGPermutation(unittest.TestCase):
     def test_lut_precompute_consistency(self):
         lut2 = _compute_wgp8_lut()
         self.assertEqual(WGP8_LUT, lut2)
+
+    def test_wgt8_lut_consistency(self):
+        from gf256 import gf256_trace
+        expected = [gf256_trace(v) for v in WGP8_LUT]
+        self.assertEqual(WGT8_LUT, expected)
 
 
 class TestLFSR(unittest.TestCase):
