@@ -169,6 +169,9 @@ class WG8Plugin:
             "description": "WG-8（Welch-Gong）轻量级序列密码，适用于资源受限的物联网设备",
         }
 
+    def encrypt(self, plaintext: bytes, key: bytes) -> bytes:
+        raise NotImplementedError("WG-8为序列密码，请使用generate_keystream")
+
     def generate_keystream(self, key: bytes, iv: bytes, length: int) -> bytes:
         cipher = WG8Cipher(key, iv)
         return cipher.generate_keystream(length * 8)
