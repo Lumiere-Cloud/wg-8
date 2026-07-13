@@ -291,5 +291,64 @@ class TestEdgeCases(unittest.TestCase):
         self.assertEqual(ks1, ks2)
 
 
+class TestStdWG8(unittest.TestCase):
+    """std_wg8.py 单文件整合测试。"""
+
+    def test_std_wg8_cipher_works(self):
+        from std_wg8 import WG8Cipher as StdWG8Cipher
+        key = bytes([0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0x01, 0x23])
+        iv  = bytes([0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10, 0xFE, 0xDC])
+        cipher = StdWG8Cipher(key, iv)
+        pt = b"Hello, WG-8!"
+        ct = cipher.encrypt(pt)
+        cipher2 = StdWG8Cipher(key, iv)
+        self.assertEqual(cipher2.decrypt(ct), pt)
+
+    def test_std_wg8_known_vector(self):
+        from std_wg8 import WG8Cipher as StdWG8Cipher
+        key = bytes([0x12, 0x34, 0x56, 0x78, 0x9A,
+                     0xBC, 0xDE, 0xF0, 0x11, 0x22])
+        iv = bytes([0xFE, 0xDC, 0xBA, 0x98, 0x76,
+                    0x54, 0x32, 0x10, 0xAB, 0xCD])
+        cipher = StdWG8Cipher(key, iv)
+        ks = cipher.generate_keystream(128)
+        expected = bytes([
+            0xAF, 0x61, 0x59, 0x4B, 0xC3, 0x43, 0x0C, 0xA4,
+            0x44, 0xCE, 0x31, 0xCA, 0xE3, 0xAC, 0xF6, 0x0B,
+        ])
+        self.assertEqual(ks, expected)
+
+
+class TestWG8Plugin(unittest.TestCase):
+    """WG8Plugin 接口测试。"""
+
+    def test_get_info(self):
+        from std_wg8 import WG8Plugin
+        plugin = WG8Plugin()
+        info = plugin.get_info()
+        self.assertEqual(info["name"], "WG-8")
+        self.assertEqual(info["type"], "stream")
+        self.assertEqual(info["key_size"], 80)
+        self.assertEqual(info["iv_size"], 80)
+
+    def test_encrypt_raises(self):
+        from std_wg8 import WG8Plugin
+        plugin = WG8Plugin()
+        with self.assertRaises(NotImplementedError):
+            plugin.encrypt(b"test", b"key")
+
+    def test_generate_keystream(self):
+        from std_wg8 import WG8Plugin
+        plugin = WG8Plugin()
+        key = bytes([0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0x01, 0x23])
+        iv  = bytes([0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10, 0xFE, 0xDC])
+        ks = plugin.generate_keystream(key, iv, 8)
+        self.assertEqual(len(ks), 8)
+        from std_wg8 import WG8Cipher
+        cipher = WG8Cipher(key, iv)
+        expected = cipher.generate_keystream(64)
+        self.assertEqual(ks, expected)
+
+
 if __name__ == '__main__':
     unittest.main()

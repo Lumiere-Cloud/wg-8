@@ -114,12 +114,50 @@ $S^{20} = ω·S_0 + S_1 + S_2 + S_3 + S_4 + S_7 + S_8 + S_9$
 
 **测试运行**：39 项测试全部通过。
 
-# 2026-07-10 开发记录
+---
 
-- 实现`wg_permutation.py`
-- 新增 WGT8_LUT，在模块加载时预计算 256 比特 WGT-8 查找表
-- `wg_permutation.py:51 — wgt8()` 改为 `return WGT8_LUT[x]`，迹运算降为 O(1) 查表
-- `test_wg8.py:5,96-99` — 导出 WGT8_LUT，新增 `test_wgt8_lut_consistency` 验证一致性
+## 2026-07-12 开发记录
+
+### WGT-8 预计算查表优化
+
+**文件**：`wg_permutation.py`（原模块）、`std_wg8.py`（新单文件整合）
+
+**关键实现**：
+- 新增 `WGT8_LUT`，在模块加载时预计算所有 256 个输入的迹值
+- `wgt8()` 改为 `return WGT8_LUT[x]`，将迹函数从 O(log n) 降为 O(1) 查表
+- 每生成 1 字节密钥流减少约 7 次 GF 乘法。
+
+### 单文件整合与插件接口
+
+**新文件**：`std_wg8.py`
+
+将原先分散在 4 个模块（`gf256.py`、`wg_permutation.py`、`lfsr.py`、`wg8_cipher.py`）的代码合并为单个独立文件，并在末尾新增 `WG8Plugin` 插件类，提供标准接口：
+
+```python
+class WG8Plugin:
+    def get_info(self):
+        return {
+            "name": "WG-8",
+            "type": "stream",
+            "block_size": 0,
+            "key_size": 80,
+            "iv_size": 80,
+            "description": "WG-8（Welch-Gong）轻量级序列密码...",
+        }
+
+    def encrypt(self, plaintext: bytes, key: bytes) -> bytes:
+        raise NotImplementedError("WG-8为序列密码，请使用generate_keystream")
+
+    def generate_keystream(self, key: bytes, iv: bytes, length: int) -> bytes:
+        cipher = WG8Cipher(key, iv)
+        return cipher.generate_keystream(length * 8)
+```
+
+**更新**：
+- `__init__.py` 改为从 `std_wg8` 导入
+- 新增 `TestStdWG8`（2 项）和 `TestWG8Plugin`（3 项）测试
+
+**测试运行**：44 项测试全部通过。
 
 ---
 
@@ -146,8 +184,8 @@ $S^{20} = ω·S_0 + S_1 + S_2 + S_3 + S_4 + S_7 + S_8 + S_9$
 ## 测试摘要
 
 ```
-Ran 39 tests in 2.072s
+Ran 44 tests in 0.329s
 OK
 ```
 
-测试覆盖：$GF(2^8)$ 算术（9 项）、WGP 置换（7 项）、LFSR 管理（4 项）、密码功能（10 项）、已知向量（3 项）、边界情况（3 项）、密钥/IV 长度（3 项）。
+测试覆盖：$GF(2^8)$ 算术（9 项）、WGP 置换（8 项）、LFSR 管理（4 项）、密码功能（10 项）、已知向量（3 项）、边界情况（4 项）、密钥/IV 长度（3 项）、单文件整合（2 项）、插件接口（3 项）。

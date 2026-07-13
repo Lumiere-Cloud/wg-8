@@ -1,12 +1,8 @@
 """WG-8（Welch-Gong）轻量级序列密码实现。
 
-模块：
-    gf256           - GF(2^8) 算术运算
-    wg_permutation  - WGP-8 和 WGT-8 变换
-    lfsr            - LFSR 状态管理
-    wg8_cipher      - WG-8 主密码类
+单文件整合版本：std_wg8.py
 """
 
-from wg8_cipher import WG8Cipher
+from std_wg8 import WG8Cipher, WG8Plugin, WGP8_LUT, WGT8_LUT
 
-__all__ = ['WG8Cipher']
+__all__ = ["WG8Cipher", "WG8Plugin"]
