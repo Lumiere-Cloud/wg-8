@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WG-8 流密码结构图 · 交互式算法仿真</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --panel:#ffffff; --ink:#1b2740; --muted:#5b6b86;
+    --line:#9fb0cc; --accent:#2f6df0; --accent2:#ff7a45; --omega:#9b5de0;
+    --good:#1f9d63; --border:#dce4f1; --code:#0f1c33;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Segoe UI","Helvetica Neue","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); display:flex; min-height:100vh;
+  }
+  #app{display:flex; width:100%; min-height:100vh}
+  /* ---------- 左侧控制面板 ---------- */
+  #panel{
+    width:340px; min-width:340px; background:var(--panel);
+    border-right:1px solid var(--border); padding:16px 16px 22px; overflow-y:auto;
+    box-shadow:2px 0 12px rgba(40,70,120,.06);
+  }
+  #panel h1{font-size:17px; margin:0 0 2px; letter-spacing:.5px}
+  #panel .sub{font-size:12px; color:var(--muted); margin:0 0 14px}
+  .grp{background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:11px 12px; margin-bottom:13px}
+  .grp h2{font-size:12.5px; margin:0 0 9px; color:var(--accent); text-transform:uppercase; letter-spacing:.6px}
+  label.fld{display:block; font-size:12px; color:var(--muted); margin:0 0 3px}
+  .row{display:flex; gap:8px; margin-bottom:8px}
+  input[type=text]{
+    flex:1; width:100%; font-family:"SFMono-Regular",Consolas,monospace; font-size:12.5px;
+    padding:7px 9px; border:1px solid var(--border); border-radius:7px; color:var(--code); background:#fff;
+  }
+  input[type=text]:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,109,240,.15)}
+  select{flex:1; width:100%; font-family:Consolas,monospace; font-size:12px; padding:7px 9px;
+    border:1px solid var(--border); border-radius:7px; color:var(--code); background:#fff; cursor:pointer}
+  select:focus{outline:none; border-color:var(--accent)}
+  .vecres{font-size:12px; margin-top:9px; line-height:1.6; word-break:break-all}
+  .vecres .ok{color:var(--good); font-weight:700}
+  .vecres .bad{color:#c0392b; font-weight:700}
+  .vecres .mono{font-family:Consolas,monospace; font-size:11.5px; color:var(--muted)}
+  .vecres .hit{color:var(--good)} .vecres .miss{color:#c0392b; font-weight:700}
+  .vecbar{height:8px; border-radius:5px; background:#eef1f6; overflow:hidden; margin:6px 0 4px}
+  .vecbar > i{display:block; height:100%; background:var(--good)}
+  button{
+    font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; color:#fff;
+    border:none; border-radius:8px; padding:9px 10px; background:var(--accent); transition:.15s;
+  }
+  button:hover{filter:brightness(1.07)}
+  button:active{transform:translateY(1px)}
+  button.sec{background:#eaf1fb; color:var(--ink)}
+  button.warn{background:var(--accent2)}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .btns{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .btns .full{grid-column:1 / -1}
+  .speed{display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted)}
+  .speed input[type=range]{flex:1; accent-color:var(--accent)}
+  .stat{display:grid; grid-template-columns:auto 1fr; gap:4px 10px; font-size:12.5px}
+  .stat .k{color:var(--muted)}
+  .stat .v{font-family:Consolas,monospace; color:var(--code); word-break:break-all}
+  .pill{display:inline-block; padding:1px 8px; border-radius:20px; font-size:11px; font-weight:700}
+  .pill.init{background:#fff0e8; color:#c4521f}
+  .pill.run{background:#e7f7ee; color:#14703f}
+  .pill.idle{background:#eef1f6; color:#5b6b86}
+  #ksBits{font-family:Consolas,monospace; font-size:12px; line-height:1.55; word-break:break-all; color:var(--code);
+    max-height:120px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:7px; padding:7px 8px}
+  #ksHex{font-family:Consolas,monospace; font-size:12px; color:#7a4cff; word-break:break-all; margin-top:6px}
+  .legend{font-size:11.5px; color:var(--muted); line-height:1.7}
+  .legend b{color:var(--ink)}
+  .kbd{font-family:Consolas,monospace; background:#eef1f6; border:1px solid var(--border); border-radius:4px; padding:0 5px; font-size:11px}
+  /* ---------- 右侧图形区 ---------- */
+  #stage{flex:1; padding:14px 18px 10px; display:flex; flex-direction:column; min-width:0}
+  #stageHead{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px}
+  #stageHead h2{font-size:14px; margin:0; color:var(--ink)}
+  #stageHead .phase{font-size:12px}
+  #svgWrap{flex:1; background:#fff; border:1px solid var(--border); border-radius:12px; padding:6px; overflow:auto}
+  svg{display:block; width:100%; height:auto; min-width:1100px}
+  /* SVG 元素样式 */
+  .reg-box{stroke:#c3d0e6; stroke-width:1.4; transition:fill .18s, stroke .18s}
+  .reg-box.active{stroke:var(--accent2); stroke-width:2.4; filter:drop-shadow(0 0 5px rgba(255,122,69,.6))}
+  .reg-idx{font-size:10px; fill:var(--muted); text-anchor:middle; font-family:Consolas,monospace}
+  .reg-val{font-size:15px; font-weight:700; text-anchor:middle; font-family:Consolas,monospace}
+  .wire{stroke:var(--line); stroke-width:1.6; fill:none}
+  .wire.dim{stroke:#e3e9f2; stroke-dasharray:3 3}
+  .wire.hot{stroke:var(--accent2); stroke-width:2.4}
+  .bus{stroke:var(--line); stroke-width:3.2; fill:none; opacity:.55}
+  .xor{fill:#fff; stroke:#46617f; stroke-width:1.6}
+  .boxlbl{font-size:11px; text-anchor:middle; font-family:Consolas,monospace; fill:var(--ink)}
+  .boxsub{font-size:9.5px; text-anchor:middle; fill:var(--muted)}
+  .nlabel{font-size:11px; fill:var(--muted); font-family:Consolas,monospace}
+  .ombox{fill:#eef5ff; stroke:var(--omega); stroke-width:1.6}
+  .omtxt{font-size:12px; text-anchor:middle; font-weight:700; fill:#3a5fb0; font-family:Consolas,monospace}
+  .fbdot{filter:drop-shadow(0 0 4px rgba(255,122,69,.9))}
+  .phase-init .wg-branch{opacity:1}
+  .phase-run  .wg-branch{opacity:.32}
+  #foot{font-size:11.5px; color:var(--muted); margin-top:8px; line-height:1.7}
+  .err{color:#c0392b; font-size:12px; min-height:14px; margin-top:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ============ 左侧控制面板 ============ -->
+  <aside id="panel">
+    <h1>WG-8 流密码结构图</h1>
+    <p class="sub">交互式算法仿真 · 20 级 GF(2⁸) LFSR</p>
+
+    <div class="grp">
+      <h2>参数输入</h2>
+      <label class="fld">密钥 Key（80 比特 / 10 字节 十六进制）</label>
+      <div class="row"><input id="keyInput" type="text" spellcheck="false" value="80000000000000000000"></div>
+      <label class="fld">初始向量 IV（80 比特 / 10 字节 十六进制）</label>
+      <div class="row"><input id="ivInput" type="text" spellcheck="false" value="00000000000000000000"></div>
+      <div class="row">
+        <button class="full" id="btnLoad">加载 Key / IV</button>
+      </div>
+      <div class="err" id="errMsg"></div>
+    </div>
+
+    <div class="grp">
+      <h2>测试向量验证</h2>
+      <label class="fld">已知向量（test_vectors.json · 共 45 组）</label>
+      <div class="row"><select id="vecSelect"></select></div>
+      <div class="btns">
+        <button class="sec" id="btnVecLoad">一键加载</button>
+        <button id="btnVecVerify">对比验证</button>
+        <button class="warn full" id="btnVecVerifyAll">全部验证（45 组）</button>
+      </div>
+      <div id="vecResult" class="vecres"></div>
+    </div>
+
+    <div class="grp">
+      <h2>运行控制</h2>
+      <div class="btns">
+        <button id="btnInit">初始化 (40 轮)</button>
+        <button id="btnStep">单步运行</button>
+        <button class="warn full" id="btnRun">连续运行</button>
+        <button class="sec" id="btnReset">重置</button>
+      </div>
+      <div class="speed" style="margin-top:10px">
+        <span>速度</span>
+        <input id="speed" type="range" min="1" max="20" value="6">
+        <span id="speedVal">6 步/秒</span>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h2>状态</h2>
+      <div class="stat">
+        <span class="k">阶段</span><span class="v"><span id="stPhase" class="pill idle">空闲</span></span>
+        <span class="k">时钟周期</span><span class="v" id="stClock">0</span>
+        <span class="k">线性反馈 L</span><span class="v" id="stL">—</span>
+        <span class="k">反馈值 f</span><span class="v" id="stF">—</span>
+        <span class="k">WGP-8 输入</span><span class="v" id="stWgpIn">—</span>
+        <span class="k">WGP-8 输出</span><span class="v" id="stWgpOut">—</span>
+        <span class="k">WGT-8 输出比特</span><span class="v" id="stWgt">—</span>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h2>密钥流输出</h2>
+      <div id="ksBits">（尚无输出）</div>
+      <div id="ksHex"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="sec" id="btnClearKs">清空密钥流</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h2>图例 / 说明</h2>
+      <div class="legend">
+        <b>寄存器</b>：每框显示当前字节（十六进制），背景由 0x00（白）到 0xFF（深蓝）渐变。<br>
+        <b>×ω 框</b>：S₀ 与常数 ω=0x02 的 GF(2⁸) 乘法。<br>
+        <b>⊕ 树</b>：抽头 S₀·ω ⊕ S₁⊕S₂⊕S₃⊕S₄⊕S₇⊕S₈⊕S₉ 得到线性反馈 L。<br>
+        <b>WGP-8</b>：置换（x→x¹⁹），仅在<b>初始化</b>阶段参与反馈。<br>
+        <b>WGT-8</b>：迹函数 Tr(WGP-8(S₁₉))，<b>运行</b>阶段逐拍输出 1 比特。<br>
+        高亮橙框 = 当前参与运算的级数；橙色流动点 = 反馈数据流向 S₁₉。
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ 右侧图形区 ============ -->
+  <main id="stage">
+    <div id="stageHead">
+      <h2>算法结构动态图</h2>
+      <div class="phase" id="phaseTag"><span class="pill idle">空闲</span></div>
+    </div>
+    <div id="svgWrap"><svg id="svg" viewBox="0 0 1280 500" preserveAspectRatio="xMidYMin meet"></svg></div>
+    <div id="foot">
+      快捷键：<span class="kbd">L</span> 加载 · <span class="kbd">I</span> 初始化 · <span class="kbd">空格</span> 单步 · <span class="kbd">R</span> 连续/停止 · <span class="kbd">C</span> 重置。
+      字段参数：GF(2⁸) 不可约多项式 <b>0x11B</b>，ω = <b>0x02</b>，WGP-8 抽取因子 d=<b>19</b>，初始化 40 轮。
+    </div>
+  </main>
+</div>
+
+<script>
+/* =====================================================================
+ *  WG-8 流密码 —— 核心算法（与 Python 参考实现逐位一致）
+ *  字段：GF(2^8) 多项式 0x11B ；ω = 0x02
+ * ===================================================================== */
+const IRRED_POLY_LOW = 0x1B;   // 0x11B 的低 8 位
+const OMEGA = 0x02;            // 本原元 ω
+const NUM_STAGES = 20;
+const NUM_INIT_CLOCKS = 40;
+const TAPS = [0,1,2,3,4,7,8,9];   // 线性反馈抽头
+
+function gfMul(a,b){
+  let r=0;
+  for(let i=0;i<8;i++){
+    if(b&1) r^=a;
+    const carry=a&0x80;
+    a=(a<<1)&0xFF;
+    if(carry) a^=IRRED_POLY_LOW;
+    b>>=1;
+  }
+  return r;
+}
+function gfPow(a,e){
+  if(a===0) return e>0?0:1;
+  let r=1, base=a;
+  while(e>0){
+    if(e&1) r=gfMul(r,base);
+    base=gfMul(base,base);
+    e>>=1;
+  }
+  return r;
+}
+function gfTrace(a){
+  let res=a, val=a;
+  for(let i=0;i<7;i++){ val=gfMul(val,val); res^=val; }
+  return res&1;
+}
+const wgp8 = x => gfPow(x,19);          // WGP-8(x) = x^19
+const wgt8 = x => gfTrace(wgp8(x));    // WGT-8(x) = Tr(x^19)
+
+/* ---------------- 纯函数：计算密钥流（不影响可视化引擎状态） ---------------- */
+function bytesFromHex(str, nBytes){
+  const s=(str||'').replace(/[^0-9a-fA-F]/g,'').toLowerCase();
+  const a=new Array(nBytes).fill(0);
+  for(let i=0;i<nBytes;i++){ const h=s.substr(i*2,2); a[i]=h.length===2?parseInt(h,16):0; }
+  return a;
+}
+function computeKeystreamHex(keyHex, ivHex, numBits){
+  const key=bytesFromHex(keyHex,10), iv=bytesFromHex(ivHex,10);
+  const reg=new Array(NUM_STAGES).fill(0);
+  for(let i=0;i<10;i++){
+    reg[2*i]   = ((key[i]&0x0F)<<4) | (iv[i]&0x0F);
+    reg[2*i+1] = (key[i]&0xF0) | ((iv[i]>>4)&0x0F);
+  }
+  const lf=()=>gfMul(OMEGA,reg[0])^reg[1]^reg[2]^reg[3]^reg[4]^reg[7]^reg[8]^reg[9];
+  for(let c=0;c<NUM_INIT_CLOCKS;c++){
+    const f=lf()^wgp8(reg[19]);
+    for(let i=0;i<19;i++) reg[i]=reg[i+1];
+    reg[19]=f;
+  }
+  const nBytes=(numBits+7)>>3;
+  const out=new Array(nBytes).fill(0);
+  for(let i=0;i<numBits;i++){
+    const L=lf();
+    for(let j=0;j<19;j++) reg[j]=reg[j+1];
+    reg[19]=L;
+    out[i>>3] |= wgt8(reg[19]) << (7-(i&7));
+  }
+  return out.map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ---------------- 内嵌测试向量（源自 test_vectors.json，共 45 组） ---------------- */
+const TEST_VECTORS=[
+  {k:'00000000000000000000',iv:'00000000000000000000',len:32,ks:'0000000000000000000000000000000000000000000000000000000000000000'},
+  {k:'00000000000000000000',iv:'ffffffffffffffffffff',len:32,ks:'65bcfd14a8d8492d920582cf8a606b7a6506481fc89e574db2708f29aeef9939'},
+  {k:'ffffffffffffffffffff',iv:'00000000000000000000',len:32,ks:'193408d50c2a7a03da1becede505f16d10910ab708999c3683ba4b06c5e1d39d'},
+  {k:'ffffffffffffffffffff',iv:'ffffffffffffffffffff',len:32,ks:'d2f48cd3fb4871d55af1d943fd2b1ad164c9c22b6af1dbc8885454b7579bda0e'},
+  {k:'80000000000000000000',iv:'00000000000000000000',len:32,ks:'c401f912afa0762e8b4e8afa5a576de8f0d2c6bfdb369ee8ee4f2baf9e0f9cb2'},
+  {k:'01000000000000000000',iv:'00000000000000000000',len:32,ks:'10722a222ac06b1dbb26a1a56f84586e4785165aee33873bb2d14c2a52a6fdd3'},
+  {k:'00800000000000000000',iv:'00000000000000000000',len:32,ks:'64856f332557686d4bf84e6378d8d5fa6dfc41b0c460eca5aef9013e317f7fca'},
+  {k:'00000001000000000000',iv:'00000000000000000000',len:32,ks:'7d653ef987d1779027c3bfa72c650d4828b46b70678de89f621e1cd90e6b6929'},
+  {k:'00000000800000000000',iv:'00000000000000000000',len:32,ks:'8a3c6447feab6423636457308f6bccc0090f37e71f396f3022d6d714bebf2cca'},
+  {k:'00000000010000000000',iv:'00000000000000000000',len:32,ks:'e28f4c113e0020ac5ef928f62c87d6c663eadf35c754f0226a88c6ef70f853a1'},
+  {k:'00000000008000000000',iv:'00000000000000000000',len:32,ks:'a28171a11d77b287c14872e7f5e840e7e0ccf133a71fdee9df15b7d4110ff5d5'},
+  {k:'00000000000000010000',iv:'00000000000000000000',len:32,ks:'2531ca88576feee1505322b1c3e5f17405e36681e701938735b28346cef2c01d'},
+  {k:'00000000000000000080',iv:'00000000000000000000',len:32,ks:'ffb00a8c8f100836176f4122b953549414d5ce49b062c74e31a5e440b5d8a129'},
+  {k:'00000000000000000001',iv:'00000000000000000000',len:32,ks:'525ac73c1c644cdeb9c4412d81a27a9a9fbdfe53cf9979aea69276846d7bc972'},
+  {k:'00000000000000000000',iv:'80000000000000000000',len:32,ks:'6145381f139534c29af03ecdd7b82b44d706946d4522ba8b43f7a0827b692450'},
+  {k:'00000000000000000000',iv:'01000000000000000000',len:32,ks:'e7d2264f87cfc32253289d3b95e1d7903a4a23e2d35b4ba6bd042e4526ac214e'},
+  {k:'00000000000000000000',iv:'00800000000000000000',len:32,ks:'066a3bca8e6de2df6528a0d077ab9ddcf94b75e24f2f34f542c09bfd9fa9f0ae'},
+  {k:'00000000000000000000',iv:'00000001000000000000',len:32,ks:'98708563e928a0aba04d089c5c31fd8e59a2430adca6ed4e0ab09ae4a11a1aa4'},
+  {k:'00000000000000000000',iv:'00000000800000000000',len:32,ks:'ae17f16b51a0ee501bff6b40bb94a1515d229c97471c11ebe6e74f866c8216c3'},
+  {k:'00000000000000000000',iv:'00000000010000000000',len:32,ks:'7f9db3ba638764cbaca3372d60108d2885a30bbec96920d2df47be11f33ffb28'},
+  {k:'00000000000000000000',iv:'00000000008000000000',len:32,ks:'6b9761ca1561c3eddbb6d225cd8b17f1ac540bd10dfece882c42afaa9a373c30'},
+  {k:'00000000000000000000',iv:'00000000000000010000',len:32,ks:'6b189021e8a5b895fa4dbb206f87cebb91ce74e70ad16ced767582925a35f79f'},
+  {k:'00000000000000000000',iv:'00000000000000000080',len:32,ks:'78b5f000ab20b9303f201962dd49a057fb61d18ff8fab7819e6fa47fad097d83'},
+  {k:'00000000000000000000',iv:'00000000000000000001',len:32,ks:'76bb3f164537c375fa63bcf5696d9212e0c68b80707ebf5567f59ec982cd732c'},
+  {k:'aaaaaaaaaaaaaaaaaaaa',iv:'55555555555555555555',len:32,ks:'c2b8ef6760f6be3d773f7920678ec23fb74c63796ecf348c3fbb6e8bc8889134'},
+  {k:'55555555555555555555',iv:'aaaaaaaaaaaaaaaaaaaa',len:32,ks:'50e5f451ec0744d4eafe9d79c30ef355d0961a0999821424dd274b38da2012da'},
+  {k:'c3c3c3c3c3c3c3c3c3c3',iv:'3c3c3c3c3c3c3c3c3c3c',len:32,ks:'497587f11d7de6226c411c7530a6b32db26b90cfc46d87f9d78624d59865d730'},
+  {k:'3c3c3c3c3c3c3c3c3c3c',iv:'c3c3c3c3c3c3c3c3c3c3',len:32,ks:'0fd6bb1e469ac451cf5877e59fd3a55a79d629abb0a9d57be3eb270515f087b7'},
+  {k:'0f0f0f0f0f0f0f0f0f0f',iv:'f0f0f0f0f0f0f0f0f0f0',len:32,ks:'cfd182bb9206a26fb783b0ec0eb6ac73b1b393d8550bd4042bd52f95e27c0f88'},
+  {k:'f0f0f0f0f0f0f0f0f0f0',iv:'0f0f0f0f0f0f0f0f0f0f',len:32,ks:'6acac02707d56e6fec69547596428359c422bcd1ce42d3cf9489bb988cb9cf72'},
+  {k:'69696969696969696969',iv:'96969696969696969696',len:32,ks:'6ca58b3e6a39e3c1fe16c19340ecfce5029ea80ba9937cf6868c2d381a496cc8'},
+  {k:'96969696969696969696',iv:'69696969696969696969',len:32,ks:'455625a2effbf654225c4d1f5664c92bb494db9387ce19fdbe6c47bb158b8727'},
+  {k:'00010203040506070809',iv:'10111213141516171819',len:32,ks:'28c0017b603da164cbb7552121a4faf0684d3b8d342dc8e5c4b45f7810028a44'},
+  {k:'20212223242526272829',iv:'30313233343536373839',len:32,ks:'bb17f8609fbe60f8a6442eae7992c2ac467d2994a0c0eb2423a77868398ac5b8'},
+  {k:'80818283848586878889',iv:'c0c1c2c3c4c5c6c7c8c9',len:32,ks:'590054cec7f153bf84e877833e865f7af69ae46ac1f786962bc0b2da9f07b573'},
+  {k:'e1be16e1092a96a32d3e',iv:'8d0d701679efb6457e3b',len:32,ks:'9a62ad4fcde55a21e1773ddff60ec9d88739fe572ca517b0248acec00cf9ffe2'},
+  {k:'daffb5211ff028931aa0',iv:'237054f73f81790e0ce2',len:32,ks:'b465cc48b7a9ff5147687d78a1cd9737e21facd82bb5228753a109abe2087273'},
+  {k:'62f03f4e559839592314',iv:'a456ef3f63447dc9ddc2',len:32,ks:'cebf4189fb52b0cf71759d62d617a60a7d27183042fefb73afcf699e073cec46'},
+  {k:'8d34129e86c72e60e893',iv:'eeb4e43476d9d6eb3634',len:32,ks:'4962005a5e8fbf3839d4e040d7aaf8e5a94b344e864986832b31e74514305d3e'},
+  {k:'a4aba3fd25a6cae89541',iv:'d6ddfb54d439e2afd3c0',len:32,ks:'1c576cef979077009d3cad03e78fa7388550cd966020d734879c76e74c12f248'},
+  {k:'025ffb84cb1d048595ff',iv:'84aa108ee79948e7f035',len:32,ks:'b685b4bb90cf425e827024cb5479fb915d74cd5cf7ecbdc2a544ba1d0b13d7e1'},
+  {k:'433d752db8c29578a60b',iv:'3d2110958add92a87ce9',len:32,ks:'05dcf272c36742c8b1af953c03a098b35e1ec4a58f3e6dfd1ccc6605761e8862'},
+  {k:'dacdc472daf6d44fa9e5',iv:'b72bbbc11f83e57ea404',len:32,ks:'7a1a60208986f9ad651334e064eabff597e8e2135a06540f2e09a098e7de4134'},
+  {k:'b40719b224073a0a9d3b',iv:'966e12ba623c2a561a02',len:32,ks:'71e9b45af0de6487d94e0d584d9ed3dbf32c521e3fe6c44e91a912b7f2a8e8e7'},
+  {k:'93bf9e97ec2b34fcf376',iv:'72b0fb40532043afe846',len:32,ks:'127be96a0c76ffa7c30d8a1a3f41c3af822cb6bb0efc43baf6e9c577bf084603'}
+];
+
+/* ---------------- WG-8 引擎（状态机） ---------------- */
+const engine = {
+  reg: new Array(NUM_STAGES).fill(0),
+  clock: 0,
+  phase: 'idle',          // idle | init | run
+  ksBits: [],
+  last: {L:0, f:0, wgpIn:0, wgpOut:0, wgt:0},
+
+  parseHex(str, nBytes){
+    const s = (str||'').replace(/[^0-9a-fA-F]/g,'').toLowerCase();
+    const arr = new Uint8Array(nBytes);
+    for(let i=0;i<nBytes;i++){
+      const h = s.substr(i*2,2);
+      arr[i] = h.length===2 ? parseInt(h,16) : 0;
+    }
+    return arr;
+  },
+
+  load(keyHex, ivHex){
+    const key=this.parseHex(keyHex,10), iv=this.parseHex(ivHex,10);
+    for(let i=0;i<10;i++){
+      this.reg[2*i]   = ((key[i]&0x0F)<<4) | (iv[i]&0x0F);
+      this.reg[2*i+1] = (key[i]&0xF0) | ((iv[i]>>4)&0x0F);
+    }
+    this.clock=0; this.phase='init'; this.ksBits=[];
+    this.last={L:0,f:0,wgpIn:0,wgpOut:0,wgt:0};
+  },
+
+  linearFeedback(){
+    const s=this.reg;
+    return gfMul(OMEGA,s[0]) ^ s[1]^s[2]^s[3]^s[4]^s[7]^s[8]^s[9];
+  },
+
+  clockInit(){
+    const L=this.linearFeedback();
+    const inp=this.reg[19];
+    const f = L ^ wgp8(inp);
+    this.last.wgpIn=inp; this.last.wgpOut=wgp8(inp);
+    for(let i=0;i<19;i++) this.reg[i]=this.reg[i+1];
+    this.reg[19]=f;
+    this.clock++;
+    this.last.L=L; this.last.f=f;
+  },
+
+  ensureInit(){
+    if(this.phase==='init'){
+      for(let i=0;i<NUM_INIT_CLOCKS;i++) this.clockInit();
+      this.phase='run';
+    }
+  },
+
+  // 运行阶段单步：先移位（注入线性反馈），再取新 S19 的 WGT-8 作为输出
+  runStep(){
+    this.ensureInit();
+    const L=this.linearFeedback();
+    for(let i=0;i<19;i++) this.reg[i]=this.reg[i+1];
+    this.reg[19]=L;
+    this.clock++;
+    const bit=wgt8(this.reg[19]);
+    this.ksBits.push(bit);
+    this.last.L=L; this.last.f=L; this.last.wgt=bit;
+    this.last.wgpIn=this.reg[19]; this.last.wgpOut=wgp8(this.reg[19]);
+    return bit;
+  },
+
+  doInitAll(){
+    if(this.phase==='init'){
+      for(let i=0;i<NUM_INIT_CLOCKS;i++) this.clockInit();
+      this.phase='run';
+    }
+  },
+
+  reset(keyHex, ivHex){
+    this.load(keyHex, ivHex);
+  }
+};
+
+/* =====================================================================
+ *  SVG 图形构建
+ * ===================================================================== */
+const SVGNS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg');
+function el(tag,attrs,parent){
+  const e=document.createElementNS(SVGNS,tag);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(e);
+  return e;
+}
+const BW=36, BH=46, GAP=8, X0=44, Y0=72, STEP=BW+GAP;
+const regCx = i => X0 + i*STEP + BW/2;
+const regTop=Y0, regBot=Y0+BH;          // 72 / 118
+const busY=235;
+const WGP={x:1000,y:110,w:150,h:60};
+const WGT={x:560,y:400,w:150,h:60};
+const XOR2={x:1205,y:235,r:17};
+const TAP_ACTIVE = new Set([...TAPS,19]);
+
+const regRects=[], regVals=[], regIdx=[];
+
+function buildDiagram(){
+  svg.innerHTML='';
+  svg.setAttribute('class','phase-init');
+
+  // ---- 时钟 / 阶段 背景标签 ----
+  el('text',{x:X0,y:34,class:'nlabel',fill:'#9fb0cc'},svg).textContent='时钟驱动的 LFSR 与 WG-8 变换模块';
+
+  // ---- 反馈总线 L ----
+  el('line',{x1:regCx(0),y1:busY,x2:940,y2:busY,class:'bus'},svg);
+  el('text',{x: (regCx(0)+940)/2, y:busY-10, class:'nlabel', 'text-anchor':'middle'},svg).textContent='L = S₀·ω ⊕ S₁⊕S₂⊕S₃⊕S₄⊕S₇⊕S₈⊕S₉';
+
+  // ---- 抽头连线（含 ×ω 框）----
+  TAPS.forEach(i=>{
+    const x=regCx(i);
+    if(i===0){
+      el('line',{x1:x,y1:regBot,x2:x,y2:158,class:'wire'},svg);
+      el('rect',{x:x-17,y:158,width:34,height:24,rx:5,class:'ombox'},svg);
+      el('text',{x:x,y:174,class:'omtxt'},svg).textContent='×ω';
+      el('line',{x1:x,y1:182,x2:x,y2:busY,class:'wire'},svg);
+    }else{
+      el('line',{x1:x,y1:regBot,x2:x,y2:busY,class:'wire'},svg);
+    }
+  });
+  // 总线 -> XOR2（左入口）
+  el('line',{x1:940,y1:busY,x2:XOR2.x-XOR2.r,y2:busY,class:'wire'},svg);
+
+  // ---- 寄存器 S0..S19 ----
+  for(let i=0;i<NUM_STAGES;i++){
+    const x=X0+i*STEP;
+    const rect=el('rect',{x:x,y:Y0,width:BW,height:BH,rx:6,class:'reg-box',fill:'#ffffff'},svg);
+    const val=el('text',{x:x+BW/2,y:Y0+30,class:'reg-val'},svg);
+    const idx=el('text',{x:x+BW/2,y:Y0-6,class:'reg-idx'},svg);
+    idx.textContent='S'+i;
+    const tt=el('title',{},rect); tt.textContent='';
+    rect.addEventListener('mouseenter',()=>{ tt.textContent='S'+i+' = 0x'+hex2(regVal(i))+'  ('+regVal(i).toString(2).padStart(8,'0')+')'; });
+    regRects.push(rect); regVals.push(val); regIdx.push(tt);
+  }
+
+  // ---- 顶部“新值注入 S19”虚线路径（动画沿此流动）----
+  const fbD = `M ${XOR2.x} ${XOR2.y} L ${XOR2.x} 40 L ${regCx(19)} 40 L ${regCx(19)} ${regTop}`;
+  const fbPath=el('path',{d:fbD,id:'fbPath',class:'wire',stroke:'#ff7a45','stroke-dasharray':'4 4','stroke-width':'2'},svg);
+  // 注入箭头
+  el('path',{d:`M ${regCx(19)} ${regTop+6} L ${regCx(19)-5} ${regTop-1} L ${regCx(19)+5} ${regTop-1} Z`,fill:'#ff7a45'},svg);
+
+  // ---- WGP-8 盒（初始化阶段参与反馈）----
+  const wgpG=el('g',{class:'wg-branch'},svg);
+  el('rect',{x:WGP.x,y:WGP.y,width:WGP.w,height:WGP.h,rx:9,fill:'#eaf1ff',stroke:'#2f6df0','stroke-width':1.6},wgpG);
+  el('text',{x:WGP.x+WGP.w/2,y:WGP.y+24,class:'boxlbl'},wgpG).textContent='WGP-8';
+  el('text',{x:WGP.x+WGP.w/2,y:WGP.y+40,class:'boxsub'},wgpG).textContent='置换 x → x¹⁹';
+  // S19 -> WGP 输入
+  el('path',{d:`M ${regCx(19)} ${regBot} L 965 ${regBot} L 965 ${WGP.y+WGP.h/2} L ${WGP.x} ${WGP.y+WGP.h/2}`,class:'wire'},wgpG);
+  el('text',{x:(regCx(19)+965)/2+6,y:regBot+14,class:'boxsub'},wgpG).textContent='S₁₉';
+  // WGP 输出 -> XOR2
+  el('path',{d:`M ${WGP.x+WGP.w} ${WGP.y+WGP.h/2} L ${XOR2.x-XOR2.r} ${XOR2.y}`,class:'wire'},wgpG);
+
+  // ---- XOR2（最终反馈合成）----
+  el('circle',{cx:XOR2.x,cy:XOR2.y,r:XOR2.r,class:'xor'},svg);
+  el('text',{x:XOR2.x,y:XOR2.y+5,class:'boxlbl'},svg).textContent='⊕';
+  el('text',{x:XOR2.x,y:XOR2.y-XOR2.r-6,class:'boxsub'},svg).textContent='f';
+
+  // ---- WGT-8 盒（运行阶段输出）----
+  el('rect',{x:WGT.x,y:WGT.y,width:WGT.w,height:WGT.h,rx:9,fill:'#fff3ec',stroke:'#ff7a45','stroke-width':1.6},svg);
+  el('text',{x:WGT.x+WGT.w/2,y:WGT.y+24,class:'boxlbl'},svg).textContent='WGT-8';
+  el('text',{x:WGT.x+WGT.w/2,y:WGT.y+40,class:'boxsub'},svg).textContent='Tr(WGP-8(S₁₉))';
+  // S19 -> WGT 输入
+  el('path',{d:`M ${regCx(19)} ${regBot} L 965 ${regBot} L 965 ${WGT.y+WGT.h/2} L ${WGT.x+WGT.w} ${WGT.y+WGT.h/2}`,class:'wire'},svg);
+  // WGT 输出 -> 右侧比特
+  el('path',{d:`M ${WGT.x} ${WGT.y+WGT.h/2} L ${WGT.x-40} ${WGT.y+WGT.h/2}`,class:'wire hot'},svg);
+  const outBit=el('text',{x:WGT.x-48,y:WGT.y+WGT.h/2+4,class:'boxlbl',id:'outBit',fill:'#ff7a45'},svg);
+  outBit.textContent='bit —';
+}
+
+function regVal(i){ return engine.reg[i]; }
+function hex2(v){ return v.toString(16).toUpperCase().padStart(2,'0'); }
+function valColor(v){
+  const t=v/255;
+  const r=Math.round(245+(31-245)*t);
+  const g=Math.round(247+(62-247)*t);
+  const b=Math.round(250+(138-250)*t);
+  return `rgb(${r},${g},${b})`;
+}
+function textColor(v){ return v>140 ? '#eaf2ff' : '#13233f'; }
+
+/* ---- 更新寄存器与状态显示 ---- */
+function updateUI(){
+  for(let i=0;i<NUM_STAGES;i++){
+    const v=engine.reg[i];
+    regRects[i].setAttribute('fill',valColor(v));
+    regVals[i].setAttribute('fill',textColor(v));
+    regVals[i].textContent=hex2(v);
+  }
+  document.getElementById('stClock').textContent=engine.clock;
+  const ph=engine.phase;
+  const phTxt = ph==='run'?'运行':(ph==='init'?'初始化':'空闲');
+  const phCls = ph==='run'?'run':(ph==='init'?'init':'idle');
+  const phEl=document.getElementById('stPhase');
+  phEl.textContent=phTxt; phEl.className='pill '+phCls;
+  document.getElementById('phaseTag').innerHTML='<span class="pill '+phCls+'">'+phTxt+'</span>';
+  svg.setAttribute('class','phase-'+ph);
+  const L=engine.last;
+  document.getElementById('stL').textContent='0x'+hex2(L.L);
+  document.getElementById('stF').textContent='0x'+hex2(L.f);
+  document.getElementById('stWgpIn').textContent='0x'+hex2(L.wgpIn);
+  document.getElementById('stWgpOut').textContent='0x'+hex2(L.wgpOut);
+  document.getElementById('stWgt').textContent = ph==='run' ? (L.wgt+'  ('+L.wgt.toString(2)+')') : '—';
+  document.getElementById('outBit').textContent = ph==='run' ? ('bit '+L.wgt) : 'bit —';
+}
+
+/* ---- 密钥流显示 ---- */
+function renderKeystream(){
+  const bits=engine.ksBits;
+  const bitEl=document.getElementById('ksBits');
+  if(bits.length===0){ bitEl.textContent='（尚无输出）'; document.getElementById('ksHex').textContent=''; return; }
+  // 比特串（每 8 位一组）
+  let groups=[];
+  for(let i=0;i<bits.length;i+=8) groups.push(bits.slice(i,i+8).join(''));
+  bitEl.textContent=groups.join(' ');
+  // 组装字节（每字节内 MSB 优先）
+  const nBytes=Math.ceil(bits.length/8);
+  const bytes=new Array(nBytes).fill(0);
+  for(let i=0;i<bits.length;i++) bytes[i>>3] |= bits[i] << (7-(i&7));
+  document.getElementById('ksHex').textContent='十六进制：'+bytes.map(b=>hex2(b)).join(' ');
+}
+
+/* ---- 高亮当前参与运算的级 ---- */
+function flashTaps(){
+  const ph=engine.phase;
+  const active = ph==='run' ? new Set([...TAPS,19]) : new Set([...TAPS,19]);
+  active.forEach(i=>{
+    regRects[i].classList.add('active');
+  });
+  setTimeout(()=>{ regRects.forEach(r=>r.classList.remove('active')); },460);
+}
+
+/* ---- 反馈流动点动画 ---- */
+function animateFlow(){
+  const fbPath=document.getElementById('fbPath');
+  if(!fbPath) return;
+  const len=fbPath.getTotalLength();
+  const dot=el('circle',{r:5.5,class:'fbdot',fill:'#ff7a45'},svg);
+  const dur=460, t0=performance.now();
+  function frame(t){
+    const p=Math.min(1,(t-t0)/dur);
+    const pt=fbPath.getPointAtLength(p*len);
+    dot.setAttribute('cx',pt.x); dot.setAttribute('cy',pt.y);
+    if(p<1) requestAnimationFrame(frame); else dot.remove();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+ *  控制逻辑
+ * ===================================================================== */
+const $ = id => document.getElementById(id);
+let runTimer=null;
+
+function showErr(msg){ $('errMsg').textContent=msg||''; }
+function loadFromInputs(){
+  showErr('');
+  const k=$('keyInput').value, v=$('ivInput').value;
+  if(k.replace(/[^0-9a-fA-F]/g,'').length<20) { showErr('密钥需至少 20 位十六进制（10 字节）'); return false; }
+  if(v.replace(/[^0-9a-fA-F]/g,'').length<20) { showErr('IV 需至少 20 位十六进制（10 字节）'); return false; }
+  engine.load(k,v);
+  updateUI(); renderKeystream();
+  return true;
+}
+function stopRun(){
+  if(runTimer){ clearInterval(runTimer); runTimer=null; $('btnRun').textContent='连续运行'; $('btnRun').classList.add('warn'); }
+}
+function doStep(){
+  if(engine.phase==='idle'){ if(!loadFromInputs()) return; }
+  engine.runStep();
+  updateUI(); renderKeystream(); flashTaps(); animateFlow();
+}
+function doInit(){
+  if(engine.phase==='idle'){ if(!loadFromInputs()) return; }
+  engine.doInitAll();
+  updateUI();
+  flashTaps();
+}
+
+$('btnLoad').addEventListener('click',()=>{ stopRun(); loadFromInputs(); });
+$('btnInit').addEventListener('click',()=>{ stopRun(); doInit(); });
+$('btnStep').addEventListener('click',()=>{ stopRun(); doStep(); });
+$('btnReset').addEventListener('click',()=>{ stopRun(); loadFromInputs(); });
+$('btnClearKs').addEventListener('click',()=>{ engine.ksBits=[]; renderKeystream(); });
+$('btnRun').addEventListener('click',()=>{
+  if(runTimer){ stopRun(); return; }
+  if(engine.phase==='idle'){ if(!loadFromInputs()) return; }
+  $('btnRun').textContent='停止'; $('btnRun').classList.remove('warn');
+  const speed=parseInt($('speed').value,10);
+  runTimer=setInterval(doStep, 1000/speed);
+});
+$('speed').addEventListener('input',e=>{
+  $('speedVal').textContent=e.target.value+' 步/秒';
+  if(runTimer){ stopRun(); const speed=parseInt(e.target.value,10); runTimer=setInterval(doStep,1000/speed); $('btnRun').textContent='停止'; $('btnRun').classList.remove('warn'); }
+});
+
+/* ---- 测试向量：加载 / 对比验证 ---- */
+function vecLabel(v,i){
+  const kk=v.k.slice(0,8), vv=v.iv.slice(0,8);
+  return '#'+String(i+1).padStart(2,'0')+'  key '+kk+'…  iv '+vv+'…';
+}
+(function populateVectors(){
+  const sel=$('vecSelect');
+  TEST_VECTORS.forEach((v,i)=>{
+    const o=document.createElement('option');
+    o.value=String(i); o.textContent=vecLabel(v,i);
+    sel.appendChild(o);
+  });
+})();
+function diffHex(expected, got){
+  let html='';
+  for(let i=0;i<expected.length;i++){
+    const g=got[i]||'·';
+    html += g===expected[i] ? '<span class="hit">'+g+'</span>' : '<span class="miss">'+g+'</span>';
+  }
+  return html;
+}
+function loadVector(){
+  const v=TEST_VECTORS[parseInt($('vecSelect').value,10)];
+  $('keyInput').value=v.k; $('ivInput').value=v.iv;
+  stopRun(); loadFromInputs();
+  $('vecResult').innerHTML='<span class="mono">已加载向量 · key '+v.k+' / iv '+v.iv+'</span>';
+}
+function verifyVector(){
+  const v=TEST_VECTORS[parseInt($('vecSelect').value,10)];
+  const got=computeKeystreamHex(v.k,v.iv,v.len*8);
+  const ok=got===v.ks;
+  $('vecResult').innerHTML=
+    (ok?'<span class="ok">✓ 通过</span>':'<span class="bad">✗ 不匹配</span>')+
+    ' <span class="mono">('+v.len+' 字节)</span>'+
+    '<div class="mono" style="margin-top:4px">期望 '+v.ks+'</div>'+
+    '<div class="mono">实际 '+diffHex(v.ks,got)+'</div>';
+}
+function verifyAllVectors(){
+  let pass=0; const fails=[];
+  TEST_VECTORS.forEach((v,i)=>{
+    if(computeKeystreamHex(v.k,v.iv,v.len*8)===v.ks) pass++;
+    else fails.push(i+1);
+  });
+  const total=TEST_VECTORS.length, pct=Math.round(pass/total*100);
+  const allOk=pass===total;
+  $('vecResult').innerHTML=
+    (allOk?'<span class="ok">✓ 全部通过</span>':'<span class="bad">✗ 有失败</span>')+
+    ' <b>'+pass+' / '+total+'</b>'+
+    '<div class="vecbar"><i style="width:'+pct+'%;background:'+(allOk?'var(--good)':'var(--accent2)')+'"></i></div>'+
+    (allOk?'<span class="mono">与 test_vectors.json 逐位一致</span>'
+          :'<span class="mono">失败向量：#'+fails.join(', #')+'</span>');
+}
+$('btnVecLoad').addEventListener('click',loadVector);
+$('btnVecVerify').addEventListener('click',verifyVector);
+$('btnVecVerifyAll').addEventListener('click',verifyAllVectors);
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key.toLowerCase();
+  if(k==='l'){ stopRun(); loadFromInputs(); }
+  else if(k==='i'){ stopRun(); doInit(); }
+  else if(k===' '){ e.preventDefault(); stopRun(); doStep(); }
+  else if(k==='r'){ $('btnRun').click(); }
+  else if(k==='c'){ stopRun(); loadFromInputs(); }
+});
+
+/* =====================================================================
+ *  控制台自检（验证与 Python 参考实现一致）
+ * ===================================================================== */
+(function selfTest(){
+  // 1) 乘法单位元
+  console.assert(gfMul(0x53,1)===0x53,'gfMul identity failed');
+  // 2) WGP-8 必须是 GF(2^8) 上的置换
+  const seen=new Set(); for(let x=0;x<256;x++) seen.add(wgp8(x));
+  console.log('[WG-8] WGP-8 置换性：', seen.size===256 ? 'OK (256 个互异输出)' : 'FAIL');
+  // 3) WGT-8 输出必为 0/1
+  let ok=true; for(let x=0;x<256;x++){ const t=wgt8(x); if(t!==0&&t!==1) ok=false; }
+  console.log('[WG-8] WGT-8 取值范围：', ok?'OK (仅 0/1)':'FAIL');
+  // 4) 已知测试向量（全零 key/iv -> 全零密钥流）
+  const t=engine; t.load('00000000000000000000','00000000000000000000');
+  t.doInitAll(); const bits=[]; for(let i=0;i<8;i++) bits.push(t.runStep());
+  console.log('[WG-8] 全零测试向量：', bits.join('')==='00000000'?'OK':'FAIL', '->',bits.join(''));
+  console.log('[WG-8] 引擎已就绪。试试“加载”后点“初始化”，再“单步运行”。');
+})();
+
+/* ---- 启动 ---- */
+buildDiagram();
+loadFromInputs();
+updateUI();
+</script>
+</body>
+</html>
