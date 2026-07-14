@@ -218,6 +218,68 @@ test_vectors.json — 45 个测试向量，每个包含 key/iv/keystream（32 �
 
 ---
 
+## 2026-07-14 开发记录
+
+### 安全性分析
+
+**新文件**：`security_analysis.py`、`security_analysis.md`
+
+**分析工具**：
+
+| 模块 | 功能 |
+|------|------|
+| `berlekamp_massey()` | BM 算法计算线性复杂度与极小多项式 |
+| `differential_analysis()` | 密钥/IV 80 比特全部单翻转的初始化后状态差异 |
+| `differential_trace()` | 追踪单比特差分在 40 时钟初始化中的扩散过程 |
+| `correlation_immunity()` | 计算 160 个内部状态比特与输出的 Pearson 相关系数 |
+| `key_iv_sensitivity()` | 密钥/IV 单比特翻转后的密钥流差异率 |
+
+**分析结论**：
+
+| 维度 | 结果 | 评价 |
+|------|------|------|
+| 线性复杂度 | L/n = **0.5002**（5 组均值） | 接近理想值 0.5 |
+| 差分扩散 | 初始化后差异率 **99.8%** | 充分雪崩 |
+| 扩散速度 | 时钟 **20/40** 达到完全扩散 | 安全余量充足 |
+| 相关免疫 | RMS r = **0.0193**，仅 6/160 > 0.05 | 无显著线性相关 |
+| 密钥敏感性 | 平均差异率 **50.28%** | 接近理想 50% |
+| IV 敏感性 | 平均差异率 **49.80%** | 接近理想 50% |
+| 周期 | 理论最大 **2¹⁶⁰ − 1** | 远大于使用需求 |
+
+### 变体改装对比分析
+
+**新文件**：
+- `variants/wg8_variant.py` — 参数化工厂 `create_variant(d)` 生成 WGP(x)=x^d 变体
+- `variants/analyze_variants.py` — 对比分析程序（DDT + Walsh + 吞吐量）
+- `variants/comparison_report.md` — 详细对比报告
+- `variants/comparison_results.json` — 结构化结果导出
+
+**变体设计**：
+
+| d | gcd(d,255) | 置换 | 说明 |
+|---|-----------|------|------|
+| 19 | 1 | 是 | 原版 WG-8 |
+| 7 | 1 | 是 | 小指数 |
+| 253 | 1 | 是 | 253 ≡ -2 mod 255，逆函数族 |
+| 3 | 3 | **否** | 非置换对照 |
+
+**汇总对比**：
+
+```
+    d |  Perm |  Delta |  Delta Rating |    N |  NL Rating | Throughput
+   19 |   YES |     8 |          Fair |  104 |       Good |      0.50 Mbps
+    7 |   YES |      6 |          Good |   96 |       Fair |      0.50 Mbps
+  253 |   YES |      4 |     Excellent |  112 |  Excellent |      0.50 Mbps
+    3 |    NO |      2 |     Excellent |  112 |  Excellent |      0.50 Mbps
+```
+
+**关键发现**：
+- d=253 综合最优：δ=4（Excellent）、N=112（Excellent），与 AES S-box 同属逆函数簇，零额外计算开销
+- d=19（原版）δ=8（Fair）的原因是 WG 设计优化目标为互相关特性而非 DDT
+- 吞吐量各变体一致（性能瓶颈在共享的 LFSR 操作）
+
+---
+
 ## 经验总结
 
 ### 密码实现注意事项
@@ -246,3 +308,5 @@ OK
 ```
 
 测试覆盖：$GF(2^8)$ 算术（9 项）、WGP 置换（8 项）、LFSR 管理（4 项）、密码功能（10 项）、已知向量（3 项）、边界情况（4 项）、密钥/IV 长度（3 项）、单文件整合（2 项）、插件接口（3 项）。
+
+安全性分析与变体对比分析：详见 `security_analysis.md` 和 `variants/comparison_report.md`。
